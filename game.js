@@ -5,6 +5,7 @@ const ctx = canvas.getContext('2d');
 let score = 0;
 let level = 1;
 let gameRunning = true;
+let gamePaused = false;
 
 // Player object
 const player = {
@@ -26,9 +27,14 @@ window.addEventListener('keydown', (e) => {
     keys[e.key] = true;
     if (e.key === ' ') {
         e.preventDefault();
-        if (!player.jumping) {
+        if (!player.jumping && !gamePaused) {
             player.velocityY = -player.jumpPower;
             player.jumping = true;
+        }
+    }
+    if (e.key === 'p' || e.key === 'P') {
+        if (gameRunning) {
+            gamePaused = !gamePaused;
         }
     }
 });
@@ -184,10 +190,16 @@ function updateEnemies() {
 
         // Collision with player
         if (checkCollision(player, enemy)) {
-            if (player.velocityY > 0 && player.y + player.height - player.velocityY <= enemy.y + 10) {
+            // Check if player is jumping on enemy (coming from above with downward velocity)
+            const playerBottom = player.y + player.height;
+            const enemyTop = enemy.y;
+            const tolerance = 20;
+
+            if (player.velocityY > 0 && playerBottom - player.velocityY <= enemyTop + tolerance) {
                 // Jump on enemy
                 enemies.splice(enemies.indexOf(enemy), 1);
                 score += 100;
+                player.velocityY = -player.jumpPower * 0.7;
             } else {
                 endGame();
             }
@@ -241,14 +253,16 @@ function resetLevel() {
     // Reset coins
     coins.forEach(coin => coin.collected = false);
 
-    // Add more enemies
-    if (level > 1) {
+    // Reset enemies based on level (max 5 enemies)
+    enemies.length = 0;
+    const enemyCount = Math.min(1 + level, 5);
+    for (let i = 0; i < enemyCount; i++) {
         enemies.push({
             x: Math.random() * (canvas.width - 32),
             y: Math.random() * 300 + 100,
             width: 32,
             height: 32,
-            speed: 2 + level * 0.5,
+            speed: 2 + level * 0.3,
             direction: Math.random() > 0.5 ? 1 : -1
         });
     }
@@ -266,7 +280,7 @@ function gameLoop() {
     ctx.fillStyle = 'rgba(135, 206, 235, 0.3)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (gameRunning) {
+    if (gameRunning && !gamePaused) {
         updatePlayer();
         updateEnemies();
         updateCoins();
@@ -279,6 +293,18 @@ function gameLoop() {
     drawEnemies();
     drawGoal();
     drawPlayer();
+
+    // Draw pause indicator
+    if (gamePaused) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 48px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('PAUSED', canvas.width / 2, canvas.height / 2);
+        ctx.font = '20px Arial';
+        ctx.fillText('Press P to Resume', canvas.width / 2, canvas.height / 2 + 50);
+    }
 
     requestAnimationFrame(gameLoop);
 }
